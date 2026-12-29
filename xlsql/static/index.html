@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>xlsql 局域网协作表格</title>
+  <link rel="stylesheet" href="/static/vendor/jsuites.min.css" />
+  <link rel="stylesheet" href="/static/vendor/jspreadsheet.min.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei UI", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f4f6f9;
+      color: #1f2937;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .topbar {
+      background: #1f4e78;
+      color: #fff;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .badge {
+      background: rgba(255,255,255,0.18);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .controls input {
+      padding: 5px 9px;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 6px;
+      background: rgba(255,255,255,0.95);
+      color: #111827;
+      font-size: 13px;
+      width: 110px;
+    }
+    .btn {
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.05s;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #10b981; color: #fff; }
+    .btn-secondary { background: #e0ecff; color: #1e3a8a; }
+    .btn-light { background: rgba(255,255,255,0.18); color: #fff; }
+    .btn-light:hover, .btn-primary:hover, .btn-secondary:hover { opacity: 0.9; }
+
+    .tabs-bar {
+      background: #fff;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 6px 16px 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .tab {
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      background: #f3f4f6;
+      color: #4b5563;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .tab.active {
+      background: #fff;
+      color: #1f4e78;
+      border-color: #d1d5db;
+      position: relative;
+      top: 1px;
+    }
+    .tab.view-tab.active { color: #166534; }
+    .tab-tag {
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #e5e7eb;
+      color: #374151;
+      font-weight: 500;
+    }
+
+    .banner {
+      padding: 8px 16px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid #e5e7eb;
+      background: #eff6ff;
+      color: #1e40af;
+    }
+    .banner.ok { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .banner.err { background: #fef2f2; color: #991b1b; border-color: #fecaca; font-weight: 600; }
+    .banner.warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+
+    .sheet-wrap {
+      flex: 1;
+      padding: 10px 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #spreadsheet {
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      overflow: auto;
+      flex: 1;
+    }
+    .jexcel > thead > tr > td {
+      background: #f1f5f9 !important;
+      color: #1e293b !important;
+      font-weight: 700 !important;
+      font-size: 13px !important;
+    }
+    .jexcel > tbody > tr > td {
+      font-size: 13px !important;
+      padding: 5px 8px !important;
+    }
+    .jexcel > tbody > tr > td.readonly {
+      background: #f8fafc !important;
+      color: #64748b !important;
+    }
+
+    /* 弹窗遮罩 */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: #fff;
+      width: min(760px, 92vw);
+      max-height: 82vh;
+      border-radius: 10px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 12px 16px;
+      background: #1f4e78;
+      color: #fff;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .audit-item {
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      background: #f9fafb;
+    }
+    .audit-meta { font-weight: 600; color: #1f4e78; margin-bottom: 4px; }
+    pre.codebox {
+      margin: 4px 0 0;
+      background: #f1f5f9;
+      padding: 6px 8px;
+      border-radius: 4px;
+      overflow-x: auto;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <span>📊 xlsql 局域网表格</span>
+      <span class="badge" id="dbBadge">加载中...</span>
+    </div>
+    <div class="controls">
+      <input id="actorInput" type="text" placeholder="你的花名" title="操作人花名（记入审计日志）" />
+      <input id="tokenInput" type="password" placeholder="访问口令" title="若服务端设置了 --token 请在此输入" style="display:none;" />
+      <button class="btn btn-light" id="btnAuthApply" style="display:none;">验证口令</button>
+      <button class="btn btn-secondary" id="btnRefresh">🔄 刷新</button>
+      <button class="btn btn-secondary" id="btnAddRow">➕ 新增行</button>
+      <button class="btn btn-primary" id="btnCommit">💾 提交修改</button>
+      <button class="btn btn-light" id="btnAudit">📋 审计日志</button>
+      <button class="btn btn-light" id="btnHealth">🔍 库体检</button>
+    </div>
+  </div>
+
+  <div class="tabs-bar" id="tabsBar"></div>
+
+  <div class="banner" id="banner">
+    <span id="bannerText">正在连接 SQLite 协作服务...</span>
+    <span style="font-size:12px;opacity:0.85;">提示：可直接从本地 Excel 复制一整块 Ctrl+V 粘贴，支持 Ctrl+Z 撤销</span>
+  </div>
+
+  <div class="sheet-wrap">
+    <div id="spreadsheet"></div>
+  </div>
+
+  <div class="modal-bg" id="modalBg">
+    <div class="modal">
+      <div class="modal-head">
+        <span id="modalTitle">详情</span>
+        <button class="btn btn-light" id="modalClose">关闭</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="/static/vendor/jsuites.min.js"></script>
+  <script src="/static/vendor/jspreadsheet.min.js"></script>
+  <script>
+    const state = {
+      info: null,
+      activeKind: null,   // 'table' | 'view'
+      activeName: null,
+      currentData: null,  // 服务端返回的表结构 + snapshot
+      sheet: null,
+      token: localStorage.getItem('xlsql_token') || '',
+      actor: localStorage.getItem('xlsql_actor') || '',
+    };
+
+    const $ = (id) => document.getElementById(id);
+    $('actorInput').value = state.actor;
+    $('tokenInput').value = state.token;
+
+    $('actorInput').addEventListener('input', (e) => {
+      state.actor = e.target.value.trim();
+      localStorage.setItem('xlsql_actor', state.actor);
+    });
+    $('tokenInput').addEventListener('input', (e) => {
+      state.token = e.target.value.trim();
+      localStorage.setItem('xlsql_token', state.token);
+    });
+
+    function setBanner(text, type = '') {
+      const b = $('banner');
+      b.className = 'banner' + (type ? ' ' + type : '');
+      $('bannerText').textContent = text;
+    }
+
+    function openModal(title, html) {
+      $('modalTitle').textContent = title;
+      $('modalBody').innerHTML = html;
+      $('modalBg').classList.add('open');
+    }
+    $('modalClose').onclick = () => $('modalBg').classList.remove('open');
+    $('modalBg').onclick = (e) => { if (e.target === $('modalBg')) $('modalBg').classList.remove('open'); };
+
+    async function apiFetch(url, options = {}) {
+      const headers = Object.assign({ 'Accept': 'application/json' }, options.headers || {});
+      if (state.token) headers['X-Xlsql-Token'] = state.token;
+      if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+      const resp = await fetch(url, Object.assign({}, options, { headers }));
+      const data = await resp.json();
+      if (resp.status === 401 && data.auth_required) {
+        $('tokenInput').style.display = 'inline-block';
+        $('btnAuthApply').style.display = 'inline-block';
+        setBanner(data.message || '请输入访问口令后点击【验证口令】', 'warn');
+        throw new Error('AUTH_REQUIRED');
+      }
+      return { status: resp.status, data };
+    }
+
+    function colIndexToLetter(idx) {
+      let n = idx + 1, out = '';
+      while (n > 0) {
+        const rem = (n - 1) % 26;
+        out = String.fromCharCode(65 + rem) + out;
+        n = Math.floor((n - 1) / 26);
+      }
+      return out;
+    }
+
+    function renderTabs() {
+      const bar = $('tabsBar');
+      bar.innerHTML = '';
+      if (!state.info) return;
+
+      for (const t of state.info.tables) {
+        const el = document.createElement('div');
+        el.className = 'tab' + (state.activeKind === 'table' && state.activeName === t.name ? ' active' : '');
+        el.innerHTML = `<span>${t.name}</span>` +
+          (t.readonly ? '<span class="tab-tag">🔒只读</span>' : '') +
+          (!t.readonly && !t.allow_delete ? '<span class="tab-tag">🛡️防删</span>' : '');
+        el.onclick = () => loadTable(t.name);
+        bar.appendChild(el);
+      }
+      for (const v of state.info.views) {
+        const el = document.createElement('div');
+        el.className = 'tab view-tab' + (state.activeKind === 'view' && state.activeName === v ? ' active' : '');
+        el.innerHTML = `<span>👁️ ${v}</span><span class="tab-tag">视图</span>`;
+        el.onclick = () => loadView(v);
+        bar.appendChild(el);
+      }
+    }
+
+    function destroySheet() {
+      if (state.sheet) {
+        jspreadsheet.destroy($('spreadsheet'));
+        state.sheet = null;
+      }
+      $('spreadsheet').innerHTML = '';
+    }
+
+    function renderGrid(headers, rows, options = {}) {
+      destroySheet();
+      const { columnsMeta = [], fkOptions = {}, checkEnums = {}, readonly = false, allowDelete = true } = options;
+
+      const columns = headers.map((h, i) => {
+        const meta = columnsMeta[i] || {};
+        const isReadonlyCol = readonly || meta.is_generated || meta.is_rowid;
+        let title = h;
+        if (meta.is_generated) title += ' (计算)';
+        else if (meta.is_rowid) title += ' (rowid)';
+        else if (meta.pk > 0) title += ' 🔑';
+
+        const dropdownSrc = fkOptions[h] || checkEnums[h];
+        const colCfg = {
+          title,
+          width: Math.min(Math.max(h.length * 14 + 45, 110), 260),
+          readOnly: !!isReadonlyCol,
+        };
+        if (!isReadonlyCol && dropdownSrc && dropdownSrc.length > 0) {
+          colCfg.type = 'dropdown';
+          colCfg.source = dropdownSrc.map(String);
+          colCfg.autocomplete = true;
+        } else {
+          colCfg.type = 'text';
+        }
+        return colCfg;
+      });
+
+      const gridData = rows.length > 0
+        ? rows.map((r) => r.map((v) => (v === null || v === undefined ? '' : v)))
+        : [headers.map(() => '')];
+
+      state.sheet = jspreadsheet($('spreadsheet'), {
+        data: gridData,
+        columns,
+        minDimensions: [headers.length, Math.max(rows.length, 1)],
+        tableOverflow: true,
+        tableWidth: '100%',
+        tableHeight: 'calc(100vh - 185px)',
+        allowInsertRow: !readonly,
+        allowManualInsertRow: !readonly,
+        allowDeleteRow: !readonly && allowDelete,
+        allowInsertColumn: false,
+        allowDeleteColumn: false,
+        allowRenameColumn: false,
+        columnDrag: false,
+        rowDrag: false,
+        columnSorting: true,
+        search: true,
+        defaultColAlign: 'left',
+      });
+
+      $('btnAddRow').disabled = readonly;
+      $('btnCommit').disabled = readonly;
+    }
+
+    function clearErrorHighlights() {
+      if (!state.sheet || !state.currentData) return;
+      const data = state.sheet.getData();
+      const colCount = state.currentData.headers.length;
+      const styleMap = {};
+      for (let r = 0; r < data.length; r++) {
+        for (let c = 0; c < colCount; c++) {
+          styleMap[colIndexToLetter(c) + (r + 1)] = 'background-color: "";';
+        }
+      }
+      state.sheet.setStyle(styleMap);
+    }
+
+    function highlightErrorRows(excelRowNumbers) {
+      if (!state.sheet || !state.currentData) return;
+      const colCount = state.currentData.headers.length;
+      const styleMap = {};
+      for (const rNum of excelRowNumbers || []) {
+        const jsRow = rNum - 1; // Excel 第2行(start_excel_row=2) -> Jspreadsheet 第1行(A1)
+        if (jsRow >= 1) {
+          for (let c = 0; c < colCount; c++) {
+            styleMap[colIndexToLetter(c) + jsRow] = 'background-color: #ffc7ce;';
+          }
+        }
+      }
+      state.sheet.setStyle(styleMap);
+    }
+
+    async function loadTable(tableName) {
+      try {
+        setBanner(`正在拉取表 [${tableName}]...`);
+        const { data } = await apiFetch(`/api/tables/${encodeURIComponent(tableName)}`);
+        if (!data.ok) {
+          setBanner(data.message || '加载失败', 'err');
+          return;
+        }
+        state.activeKind = 'table';
+        state.activeName = tableName;
+        state.currentData = data;
+        renderTabs();
+        renderGrid(data.headers, data.rows, {
+          columnsMeta: data.columns,
+          fkOptions: data.fk_options,
+          checkEnums: data.check_enums,
+          readonly: data.readonly,
+          allowDelete: data.allow_delete,
+        });
+        const modeHint = data.readonly
+          ? '【只读表，仅可查看】'
+          : (data.allow_delete ? '可新增/修改/删除' : '可新增/修改（已禁止删除已有行）');
+        setBanner(`已加载 [${tableName}] 共 ${data.rows.length} 行 · ${modeHint}`, 'ok');
+      } catch (e) {
+        if (e.message !== 'AUTH_REQUIRED') setBanner('加载出错：' + e.message, 'err');
+      }
+    }
+
+    async function loadView(viewName) {
+      try {
+        setBanner(`正在拉取视图 [${viewName}]...`);
+        const { data } = await apiFetch(`/api/views/${encodeURIComponent(viewName)}`);
+        if (!data.ok) {
+          setBanner(data.message || '加载失败', 'err');
+          return;
+        }
+        state.activeKind = 'view';
+        state.activeName = viewName;
+        state.currentData = data;
+        renderTabs();
+        renderGrid(data.headers, data.rows, { readonly: true, allowDelete: false });
+        setBanner(`已加载只读 SQL 视图 [${viewName}] 共 ${data.rows.length} 行`, 'ok');
+      } catch (e) {
+        if (e.message !== 'AUTH_REQUIRED') setBanner('加载出错：' + e.message, 'err');
+      }
+    }
+
+    async function init() {
+      try {
+        const { data } = await apiFetch('/api/info');
+        if (!data.ok) {
+          setBanner(data.message || '初始化失败', 'err');
+          return;
+        }
+        state.info = data;
+        document.title = `${data.title || 'xlsql'} - ${data.db_name}`;
+        $('dbBadge').textContent = data.db_name;
+        if (data.auth_required) {
+          $('tokenInput').style.display = 'inline-block';
+          $('btnAuthApply').style.display = 'inline-block';
+        }
+        renderTabs();
+        if (data.tables.length > 0) {
+          await loadTable(data.tables[0].name);
+        } else if (data.views.length > 0) {
+          await loadView(data.views[0]);
+        } else {
+          setBanner('数据库中暂无数据表或视图。', 'warn');
+        }
+      } catch (e) {
+        if (e.message !== 'AUTH_REQUIRED') setBanner('连接服务器失败：' + e.message, 'err');
+      }
+    }
+
+    $('btnAuthApply').onclick = () => init();
+
+    $('btnRefresh').onclick = () => {
+      if (state.activeKind === 'table' && state.activeName) loadTable(state.activeName);
+      else if (state.activeKind === 'view' && state.activeName) loadView(state.activeName);
+      else init();
+    };
+
+    $('btnAddRow').onclick = () => {
+      if (!state.sheet || !state.currentData || state.currentData.readonly) return;
+      state.sheet.insertRow();
+    };
+
+    $('btnCommit').onclick = async () => {
+      if (state.activeKind !== 'table' || !state.currentData || !state.sheet) return;
+      if (state.currentData.readonly) {
+        setBanner('当前表为只读表，不能提交修改。', 'warn');
+        return;
+      }
+      if (!state.actor) {
+        const name = prompt('请输入你的花名（用于记录操作审计日志）：', '');
+        if (name && name.trim()) {
+          state.actor = name.trim();
+          $('actorInput').value = state.actor;
+          localStorage.setItem('xlsql_actor', state.actor);
+        }
+      }
+
+      clearErrorHighlights();
+      const rows = state.sheet.getData();
+      $('btnCommit').disabled = true;
+      setBanner(`正在向 SQLite 提交 [${state.activeName}] 的修改...`);
+      try {
+        const { data } = await apiFetch(`/api/tables/${encodeURIComponent(state.activeName)}/commit`, {
+          method: 'POST',
+          body: JSON.stringify({
+            headers: state.currentData.headers,
+            rows,
+            snapshot: state.currentData.snapshot,
+            actor: state.actor || 'web_user',
+          }),
+        });
+        if (!data.ok) {
+          highlightErrorRows(data.error_rows || []);
+          setBanner('❌ 已拦截并回滚（数据库未受影响）：' + data.message, 'err');
+        } else {
+          const msg = data.message;
+          await loadTable(state.activeName);
+          setBanner('✅ ' + msg, 'ok');
+        }
+      } catch (e) {
+        if (e.message !== 'AUTH_REQUIRED') setBanner('提交异常：' + e.message, 'err');
+      } finally {
+        $('btnCommit').disabled = !!state.currentData.readonly;
+      }
+    };
+
+    $('btnAudit').onclick = async () => {
+      try {
+        const { data } = await apiFetch('/api/audit?limit=50');
+        if (!data.ok) return;
+        if (!data.logs.length) {
+          openModal('📋 审计日志（最近 50 条）', '<p>暂无修改记录。</p>');
+          return;
+        }
+        const html = data.logs.map((item) => `
+          <div class="audit-item">
+            <div class="audit-meta">[${item.ts}] 操作人: ${item.actor} (${item.ip}) · 表: ${item.table} · 新增 ${item.inserted} / 更新 ${item.updated} / 删除 ${item.deleted}</div>
+            <pre class="codebox">${JSON.stringify(item.changes, null, 2)}</pre>
+          </div>
+        `).join('');
+        openModal('📋 审计日志（最近 50 条）', html);
+      } catch (e) {
+        if (e.message !== 'AUTH_REQUIRED') setBanner('读取审计日志失败：' + e.message, 'err');
+      }
+    };
+
+    $('btnHealth').onclick = async () => {
+      try {
+        const { data } = await apiFetch('/api/health');
+        if (!data.ok) return;
+        const r = data.report;
+        const idxHtml = r.indexes.map((i) => `<li>${i.tbl_name}.${i.name}</li>`).join('') || '<li>无</li>';
+        const trgHtml = r.triggers.map((t) => `<li>${t.tbl_name}.${t.name}</li>`).join('') || '<li>无</li>';
+        openModal('🔍 SQLite 索引与约束体检', `
+          <p><strong>并发模式：</strong>${r.journal_mode.toUpperCase()} &nbsp;|&nbsp; <strong>外键开关：</strong>${r.foreign_keys ? 'ON' : 'OFF'} &nbsp;|&nbsp; <strong>外键违规：</strong>${r.foreign_key_violations.length} 条</p>
+          <p><strong>现有索引（${r.indexes.length}）：</strong></p><ul>${idxHtml}</ul>
+          <p><strong>现有触发器（${r.triggers.length}）：</strong></p><ul>${trgHtml}</ul>
+        `);
+      } catch (e) {
+        if (e.message !== 'AUTH_REQUIRED') setBanner('体检失败：' + e.message, 'err');
+      }
+    };
+
+    init();
+  </script>
+</body>
+</html>
